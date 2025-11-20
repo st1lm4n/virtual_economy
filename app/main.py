@@ -50,7 +50,7 @@ async def health_check():
 # Простые endpoint'ы для тестирования
 @app.post("/users/", response_model=user_schemas.UserResponse)
 async def create_user(
-        user_data: user_schemas.UserCreate, db: Session = Depends(get_db)
+    user_data: user_schemas.UserCreate, db: Session = Depends(get_db)
 ):
     # Проверяем, нет ли уже пользователя с таким username или email
     existing_user = (
@@ -82,7 +82,7 @@ async def get_user(user_id: int, db: Session = Depends(get_db)):
 
 @app.post("/products/", response_model=product_schemas.ProductResponse)
 async def create_product(
-        product_data: product_schemas.ProductCreate, db: Session = Depends(get_db)
+    product_data: product_schemas.ProductCreate, db: Session = Depends(get_db)
 ):
     try:
         db_product = product.Product(
@@ -113,16 +113,12 @@ async def get_products(db: Session = Depends(get_db)):
 
 
 @app.post("/users/{user_id}/add-funds", response_model=user_schemas.UserResponse)
-async def add_funds(
-        user_id: int,
-        request: dict,
-        db: Session = Depends(get_db)
-):
+async def add_funds(user_id: int, request: dict, db: Session = Depends(get_db)):
     try:
         print(f"🔍 DEBUG: Starting add_funds for user {user_id}")
 
-        amount = request.get('amount')
-        idempotency_key = request.get('idempotency_key')
+        amount = request.get("amount")
+        idempotency_key = request.get("idempotency_key")
 
         if not amount or amount <= 0:
             raise HTTPException(status_code=400, detail="Amount must be positive")
@@ -135,7 +131,9 @@ async def add_funds(
         if not db_user:
             raise HTTPException(status_code=404, detail="User not found")
 
-        print(f"🔍 DEBUG: User found: {db_user.username}, current balance: {db_user.balance}")
+        print(
+            f"🔍 DEBUG: User found: {db_user.username}, current balance: {db_user.balance}"
+        )
 
         # Обновляем баланс
         db_user.balance += amount
@@ -152,6 +150,7 @@ async def add_funds(
     except Exception as e:
         print(f"❌ ERROR in add_funds: {str(e)}")
         import traceback
+
         print(f"❌ TRACEBACK: {traceback.format_exc()}")
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
@@ -159,19 +158,19 @@ async def add_funds(
 
 @app.post("/products/{product_id}/purchase")
 async def purchase_product(
-        product_id: int,
-        request: dict,
-        db: Session = Depends(get_db)
+    product_id: int, request: dict, db: Session = Depends(get_db)
 ):
     try:
-        user_id = request.get('user_id')
+        user_id = request.get("user_id")
 
         if not user_id:
             raise HTTPException(status_code=400, detail="user_id is required")
 
         # Находим пользователя и товар
         db_user = db.query(user.User).filter(user.User.id == user_id).first()
-        db_product = db.query(product.Product).filter(product.Product.id == product_id).first()
+        db_product = (
+            db.query(product.Product).filter(product.Product.id == product_id).first()
+        )
 
         if not db_user or not db_product:
             raise HTTPException(status_code=404, detail="User or product not found")
@@ -184,12 +183,18 @@ async def purchase_product(
 
         # Для permanent товаров проверяем дубликаты
         if db_product.type == "permanent":
-            existing_inventory = db.query(inventory.Inventory).filter(
-                inventory.Inventory.user_id == user_id,
-                inventory.Inventory.product_id == product_id
-            ).first()
+            existing_inventory = (
+                db.query(inventory.Inventory)
+                .filter(
+                    inventory.Inventory.user_id == user_id,
+                    inventory.Inventory.product_id == product_id,
+                )
+                .first()
+            )
             if existing_inventory:
-                raise HTTPException(status_code=400, detail="User already owns this permanent product")
+                raise HTTPException(
+                    status_code=400, detail="User already owns this permanent product"
+                )
 
         # Атомарная операция
         # 1. Списание средств
@@ -198,25 +203,25 @@ async def purchase_product(
         # 2. Добавление в инвентарь
         if db_product.type == "consumable":
             # Ищем существующую запись и увеличиваем quantity
-            existing_item = db.query(inventory.Inventory).filter(
-                inventory.Inventory.user_id == user_id,
-                inventory.Inventory.product_id == product_id
-            ).first()
+            existing_item = (
+                db.query(inventory.Inventory)
+                .filter(
+                    inventory.Inventory.user_id == user_id,
+                    inventory.Inventory.product_id == product_id,
+                )
+                .first()
+            )
 
             if existing_item:
                 existing_item.quantity += 1
             else:
                 new_inventory = inventory.Inventory(
-                    user_id=user_id,
-                    product_id=product_id,
-                    quantity=1
+                    user_id=user_id, product_id=product_id, quantity=1
                 )
                 db.add(new_inventory)
         else:  # permanent
             new_inventory = inventory.Inventory(
-                user_id=user_id,
-                product_id=product_id,
-                quantity=1
+                user_id=user_id, product_id=product_id, quantity=1
             )
             db.add(new_inventory)
 
@@ -230,7 +235,7 @@ async def purchase_product(
         return {
             "success": True,
             "new_balance": db_user.balance,
-            "product_name": db_product.name
+            "product_name": db_product.name,
         }
 
     except HTTPException:
@@ -238,6 +243,7 @@ async def purchase_product(
     except Exception as e:
         print(f"❌ ERROR in purchase_product: {str(e)}")
         import traceback
+
         print(f"❌ TRACEBACK: {traceback.format_exc()}")
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Purchase failed: {str(e)}")
@@ -301,30 +307,36 @@ async def get_inventory(user_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/products/{product_id}/use")
-async def use_product(
-        product_id: int,
-        request: dict,
-        db: Session = Depends(get_db)
-):
+async def use_product(product_id: int, request: dict, db: Session = Depends(get_db)):
     try:
-        user_id = request.get('user_id')
+        user_id = request.get("user_id")
 
         if not user_id:
             raise HTTPException(status_code=400, detail="user_id is required")
 
         # Находим товар в инвентаре пользователя
-        inventory_item = db.query(inventory.Inventory).filter(
-            inventory.Inventory.user_id == user_id,
-            inventory.Inventory.product_id == product_id
-        ).first()
+        inventory_item = (
+            db.query(inventory.Inventory)
+            .filter(
+                inventory.Inventory.user_id == user_id,
+                inventory.Inventory.product_id == product_id,
+            )
+            .first()
+        )
 
         if not inventory_item:
-            raise HTTPException(status_code=404, detail="Product not found in inventory")
+            raise HTTPException(
+                status_code=404, detail="Product not found in inventory"
+            )
 
         # Проверяем что товар consumable
-        db_product = db.query(product.Product).filter(product.Product.id == product_id).first()
+        db_product = (
+            db.query(product.Product).filter(product.Product.id == product_id).first()
+        )
         if db_product.type != "consumable":
-            raise HTTPException(status_code=400, detail="Only consumable products can be used")
+            raise HTTPException(
+                status_code=400, detail="Only consumable products can be used"
+            )
 
         if inventory_item.quantity <= 0:
             raise HTTPException(status_code=400, detail="No quantity left")
@@ -343,7 +355,9 @@ async def use_product(
 
         return {
             "success": True,
-            "remaining_quantity": inventory_item.quantity if inventory_item.quantity > 0 else 0
+            "remaining_quantity": (
+                inventory_item.quantity if inventory_item.quantity > 0 else 0
+            ),
         }
 
     except HTTPException:
@@ -362,7 +376,9 @@ async def get_popular_products(db: Session = Depends(get_db)):
 
     except Exception as e:
         print(f"❌ ERROR in popular-products: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error retrieving popular products: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error retrieving popular products: {str(e)}"
+        )
 
 
 def background_cache_cleaner():
