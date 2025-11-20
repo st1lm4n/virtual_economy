@@ -1,6 +1,6 @@
-import requests
-import json
 import random
+
+import requests
 
 BASE_URL = "http://localhost:8000"
 
@@ -14,14 +14,11 @@ def test_create_unique_user():
     username = f"user_{random.randint(10000, 99999)}"
     email = f"test_{random.randint(10000, 99999)}@example.com"
 
-    user_data = {
-        "username": username,
-        "email": email
-    }
+    user_data = {"username": username, "email": email}
     response = requests.post(f"{BASE_URL}/users/", json=user_data)
     if response.status_code == 200:
         print(f"✅ Create user: {username}")
-        return response.json().get('id')
+        return response.json().get("id")
     else:
         print(f"❌ Create user failed: {response.status_code} - {response.text}")
         return None
@@ -33,29 +30,29 @@ def test_create_products():
             "name": "Буст на день",
             "description": "Увеличивает опыт на 24 часа",
             "price": 100,
-            "type": "consumable"
+            "type": "consumable",
         },
         {
             "name": "Премиум статус",
             "description": "Постоянный доступ к премиум функциям",
             "price": 500,
-            "type": "permanent"
+            "type": "permanent",
         },
         {
             "name": "Золотая монета",
             "description": "Валюта для покупок в магазине",
             "price": 50,
-            "type": "consumable"
-        }
+            "type": "consumable",
+        },
     ]
 
     created_ids = []
     for i, product_data in enumerate(products_data, 1):
         response = requests.post(f"{BASE_URL}/products/", json=product_data)
         if response.status_code == 200:
-            product_name = response.json()['name']
+            product_name = response.json()["name"]
             print(f"✅ {i}. Create product: {product_name}")
-            created_ids.append(response.json().get('id'))
+            created_ids.append(response.json().get("id"))
         else:
             print(f"❌ {i}. Create product failed: {response.status_code}")
             print(f"   Error: {response.text}")
@@ -69,7 +66,9 @@ def test_get_products():
         products = response.json()
         print(f"✅ Get products: {len(products)} products found")
         for i, product in enumerate(products, 1):
-            print(f"   {i}. {product['name']} (${product['price']}) - {product['type']}")
+            print(
+                f"   {i}. {product['name']} (${product['price']}) - {product['type']}"
+            )
         return products
     else:
         print(f"❌ Get products failed: {response.status_code}")
